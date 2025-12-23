@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Algorithm Research Workbench</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0d0d1a; color: white; padding: 30px; }
+        .container { max-width: 1100px; margin: auto; }
+        .panel { background: #16162d; padding: 25px; border-radius: 15px; margin-bottom: 25px; border: 1px solid #2a2a4a; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .amplifier-meter { display: flex; gap: 20px; justify-content: center; margin: 20px 0; }
+        .meter-box { background: #1f1f3e; padding: 15px; border-radius: 10px; width: 200px; }
+        input[type="range"] { width: 100%; cursor: pointer; }
+        label { display: block; color: #00d1b2; font-weight: bold; margin-bottom: 10px; }
+        .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .column { background: #111125; padding: 20px; border-radius: 15px; }
+        .movie-card { background: #1c1c3c; padding: 15px; margin-bottom: 12px; border-radius: 8px; border-left: 5px solid #00d1b2; }
+        .score { color: #ffdd57; font-weight: bold; font-size: 12px; }
+        h2 { color: #00d1b2; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Algorithm Research: Performance vs. Accuracy</h2>
+
+    <div class="panel">
+        <input type="file" id="csv">
+        <button onclick="upload()" style="padding: 10px; background: #00d1b2; border: none; border-radius: 5px; color: black; font-weight: bold;">Initialize Data</button>
+        <div id="upStat"></div>
+    </div>
+
+    <div class="panel">
+        <div class="amplifier-meter">
+            <div class="meter-box">
+                <label>Sensitivity (Threshold)</label>
+                <input type="range" id="threshold" min="1" max="50" value="5">
+                <span id="tVal">5%</span>
+            </div>
+            <div class="meter-box">
+                <label>Feature Depth (Vocab)</label>
+                <input type="range" id="features" min="500" max="5000" step="500" value="3000">
+                <span id="fVal">3000</span>
+            </div>
+        </div>
+        <input type="text" id="q" placeholder="Search Movie, Actor, Genre..." style="padding: 12px; width: 60%; border-radius: 5px;">
+        <button onclick="search()" style="padding: 12px 25px; background: #ffdd57; border: none; border-radius: 5px; font-weight: bold;">Run Search</button>
+    </div>
+
+    <div class="results-grid">
+        <div class="column">
+            <h3>Brute Force (Standard)</h3>
+            <p id="bf-meta" style="color: #888;"></p>
+            <div id="bf-list"></div>
+        </div>
+        <div class="column">
+            <h3>Semantic Search (Advanced)</h3>
+            <p id="adv-meta" style="color: #888;"></p>
+            <div id="adv-list"></div>
+        </div>
+    </div>
+
+    <div class="panel" id="graph-panel" style="display: none; margin-top: 20px;">
+        <h3>Execution Time Analysis</h3>
+        <div id="graph"></div>
+    </div>
+</div>
+
+<script>
+    // Update labels live
+    document.getElementById('threshold').oninput = function() { document.getElementById('tVal').innerText = this.value + "%"; }
+    document.getElementById('features').oninput = function() { document.getElementById('fVal').innerText = this.value; }
+
+    async function upload() {
+        const file = document.getElementById('csv').files[0];
+        const formData = new FormData();
+        formData.append('file', file);
+        document.getElementById('upStat').innerText = "Hashing Dataset...";
+        await fetch('/upload', { method: 'POST', body: formData });
+        document.getElementById('upStat').innerText = "✅ System Ready";
+    }
+
+    async function search() {
+        const query = document.getElementById('q').value;
+        const res = await fetch('/search', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ 
+                query, 
+                threshold: document.getElementById('threshold').value,
+                features: document.getElementById('features').value
+            })
+        });
+        const data = await res.json();
+
+        document.getElementById('bf-meta').innerText = `Results: ${data.results["Brute Force"].count} | Time: ${data.results["Brute Force"].time.toFixed(5)}s`;
+        document.getElementById('adv-meta').innerText = `Results: ${data.results["Advanced"].count} | Time: ${data.results["Advanced"].time.toFixed(5)}s`;
+
+        render('bf-list', data.results["Brute Force"].data, false);
+        render('adv-list', data.results["Advanced"].data, true);
+
+        document.getElementById('graph-panel').style.display = "block";
+        document.getElementById('graph').innerHTML = `<img src="${data.graph}?t=${new Date().getTime()}">`;
+    }
+
+    function render(id, items, showScore) {
+        const div = document.getElementById(id);
+        div.innerHTML = "";
+        items.forEach(m => {
+            const card = document.createElement('div');
+            card.className = 'movie-card';
+            card.innerHTML = `
+                ${showScore ? `<span class="score">Match: ${m.score}%</span><br>` : ''}
+                <strong>${m.title}</strong><br>
+                <small style="color: #aaa;">${m.genre} | ${m.actors}</small>
+            `;
+            div.appendChild(card);
+        });
+    }
+</script>
+</body>
+</html>
